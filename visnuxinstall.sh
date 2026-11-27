@@ -290,15 +290,15 @@ timeout: 5
 
 /Visnux Linux
     protocol: linux
-    path: boot():/vmlinuz-linux
+    path: boot():/vmlinuz-vsx
     cmdline: root=UUID=$ROOT_UUID rw
-    module_path: boot():/initramfs-linux.img
+    module_path: boot():/initramfs-vsx.img
 
 /Visnux Linux (fallback initramfs)
     protocol: linux
-    path: boot():/vmlinuz-linux
+    path: boot():/vmlinuz-vsx
     cmdline: root=UUID=$ROOT_UUID rw
-    module_path: boot():/initramfs-linux-fallback.img
+    module_path: boot():/initramfs-vsx-fallback.img
 LIMINECONF
 
 if [ -f "$EFI_DIR/EFI/Microsoft/Boot/bootmgfw.efi" ]; then
@@ -381,6 +381,42 @@ fi
 
 sed -i 's/^#*GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Visnux"/' /etc/default/grub || echo 'GRUB_DISTRIBUTOR="Visnux"' >> /etc/default/grub
 sed -i 's/^#*GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+if [ -n "$BOOT_UUID" ] && [ "$BOOT_UUID" != "$ROOT_UUID" ]; then
+    cat <<'GRUBCUSTOM' > /etc/grub.d/40_custom
+#!/bin/sh
+exec tail -n +3 \$0
+
+menuentry 'Visnux Linux' {
+    search --no-floppy --fs-uuid --set=root $BOOT_UUID
+    linux /vmlinuz-vsx root=UUID=$ROOT_UUID rw
+    initrd /initramfs-vsx.img
+}
+
+menuentry 'Visnux Linux (fallback initramfs)' {
+    search --no-floppy --fs-uuid --set=root $BOOT_UUID
+    linux /vmlinuz-vsx root=UUID=$ROOT_UUID rw
+    initrd /initramfs-vsx-fallback.img
+}
+GRUBCUSTOM
+else
+    cat <<'GRUBCUSTOM' > /etc/grub.d/40_custom
+#!/bin/sh
+exec tail -n +3 \$0
+
+menuentry 'Visnux Linux' {
+    search --no-floppy --fs-uuid --set=root $ROOT_UUID
+    linux /boot/vmlinuz-vsx root=UUID=$ROOT_UUID rw
+    initrd /boot/initramfs-vsx.img
+}
+
+menuentry 'Visnux Linux (fallback initramfs)' {
+    search --no-floppy --fs-uuid --set=root $ROOT_UUID
+    linux /boot/vmlinuz-vsx root=UUID=$ROOT_UUID rw
+    initrd /boot/initramfs-vsx-fallback.img
+}
+GRUBCUSTOM
+fi
+chmod 755 /etc/grub.d/40_custom
 grub-mkconfig -o /boot/grub/grub.cfg
 BLEOF
             ;;
@@ -707,6 +743,8 @@ while true; do
 
             ROOT_UUID=$(findmnt -no UUID /mnt 2>/dev/null)
             [ -z "$ROOT_UUID" ] && ROOT_UUID=$(blkid -s UUID -o value "$ROOT_PART" 2>/dev/null)
+            BOOT_UUID=$(findmnt -no UUID "/mnt/boot" 2>/dev/null)
+            [ -z "$BOOT_UUID" ] && BOOT_UUID="$ROOT_UUID"
             ESP_DEV=""
             ESP_DISK=""
             ESP_PARTNUM=""
@@ -728,7 +766,7 @@ while true; do
                 
                 bootstrap_keyring archlinux-keyring /etc/pacman.conf archlinux
 
-                pacstrap -K /mnt base base-devel linux linux-firmware sof-firmware $BL_PKGS sudo --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -K /mnt base base-devel vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS sudo --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
                 
                 if [ "$INIT_OK" == "true" ]; then
                     genfstab -U /mnt > /mnt/etc/fstab
@@ -758,6 +796,16 @@ cat <<HOSTSEOF > /etc/hosts
 ::1         localhost
 127.0.1.1   $HOST.localdomain $HOST
 HOSTSEOF
+
+cat <<'VISNUXPRESET' > /etc/mkinitcpio.d/vsx-kernel.preset
+PRESETS=('default' 'fallback')
+ALL_kver='/boot/vmlinuz-vsx'
+default_config='/etc/mkinitcpio.conf'
+default_image='/boot/initramfs-vsx.img'
+fallback_config='/etc/mkinitcpio.conf'
+fallback_image='/boot/initramfs-vsx-fallback.img'
+fallback_options='-S autodetect'
+VISNUXPRESET
 
 mkinitcpio -P
 
@@ -880,12 +928,16 @@ Server = https://mirrors.dotsrc.org/artix-linux/repos/\$repo/os/\$arch
 Server = https://artix.unixpeople.org/repos/\$repo/os/\$arch
 Server = https://artixlinux.mirror.garr.it/\$repo/os/\$arch
 Server = https://mirror.freedif.org/artix/\$repo/os/\$arch
+
+[ELOV]
+SigLevel = Optional TrustAll
+Server = https://realv1sta.github.io/ELOV
 EOF
 
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel openrc elogind-openrc linux linux-firmware sof-firmware $BL_PKGS pipewire pipewire-pulse wireplumber artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel openrc elogind-openrc vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS pipewire pipewire-pulse wireplumber artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf
@@ -968,6 +1020,16 @@ echo "root:$ROOT" | chpasswd
 useradd -m -G wheel,audio,video "$USER_"
 echo "$USER_:$PASSWORD" | chpasswd
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+
+cat <<'VISNUXPRESET' > /etc/mkinitcpio.d/vsx-kernel.preset
+PRESETS=('default' 'fallback')
+ALL_kver='/boot/vmlinuz-vsx'
+default_config='/etc/mkinitcpio.conf'
+default_image='/boot/initramfs-vsx.img'
+fallback_config='/etc/mkinitcpio.conf'
+fallback_image='/boot/initramfs-vsx-fallback.img'
+fallback_options='-S autodetect'
+VISNUXPRESET
 
 mkinitcpio -P
 
@@ -1106,12 +1168,16 @@ Server = https://mirrors.dotsrc.org/artix-linux/repos/\$repo/os/\$arch
 Server = https://artix.unixpeople.org/repos/\$repo/os/\$arch
 Server = https://artixlinux.mirror.garr.it/\$repo/os/\$arch
 Server = https://mirror.freedif.org/artix/\$repo/os/\$arch
+
+[ELOV]
+SigLevel = Optional TrustAll
+Server = https://realv1sta.github.io/ELOV
 EOF
 
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel runit runit-rc elogind-runit linux linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel runit runit-rc elogind-runit vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf
@@ -1198,6 +1264,16 @@ echo "root:$ROOT" | chpasswd
 useradd -m -G wheel,audio,video "$USER_"
 echo "$USER_:$PASSWORD" | chpasswd
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+
+cat <<'VISNUXPRESET' > /etc/mkinitcpio.d/vsx-kernel.preset
+PRESETS=('default' 'fallback')
+ALL_kver='/boot/vmlinuz-vsx'
+default_config='/etc/mkinitcpio.conf'
+default_image='/boot/initramfs-vsx.img'
+fallback_config='/etc/mkinitcpio.conf'
+fallback_image='/boot/initramfs-vsx-fallback.img'
+fallback_options='-S autodetect'
+VISNUXPRESET
 
 mkinitcpio -P
 
@@ -1340,12 +1416,16 @@ Server = https://mirrors.dotsrc.org/artix-linux/repos/\$repo/os/\$arch
 Server = https://artix.unixpeople.org/repos/\$repo/os/\$arch
 Server = https://artixlinux.mirror.garr.it/\$repo/os/\$arch
 Server = https://mirror.freedif.org/artix/\$repo/os/\$arch
+
+[ELOV]
+SigLevel = Optional TrustAll
+Server = https://realv1sta.github.io/ELOV
 EOF
 
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel dinit elogind-dinit linux linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel dinit elogind-dinit vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf
@@ -1432,6 +1512,16 @@ echo "root:$ROOT" | chpasswd
 useradd -m -G wheel,audio,video "$USER_"
 echo "$USER_:$PASSWORD" | chpasswd
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+
+cat <<'VISNUXPRESET' > /etc/mkinitcpio.d/vsx-kernel.preset
+PRESETS=('default' 'fallback')
+ALL_kver='/boot/vmlinuz-vsx'
+default_config='/etc/mkinitcpio.conf'
+default_image='/boot/initramfs-vsx.img'
+fallback_config='/etc/mkinitcpio.conf'
+fallback_image='/boot/initramfs-vsx-fallback.img'
+fallback_options='-S autodetect'
+VISNUXPRESET
 
 mkinitcpio -P
 

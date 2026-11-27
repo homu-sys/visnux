@@ -1,0 +1,10 @@
+PRESETS=('default' 'fallback')
+
+ALL_kver='/boot/vmlinuz-linux-visnux'
+
+default_config='/etc/mkinitcpio.conf'
+default_image='/boot/initramfs-linux-visnux.img'
+
+fallback_config='/etc/mkinitcpio.conf'
+fallback_image='/boot/initramfs-linux-visnux-fallback.img'
+fallback_options='-S autodetect'

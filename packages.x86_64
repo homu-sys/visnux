@@ -52,7 +52,8 @@ less
 lftp
 libfido2
 libusb-compat
-linux
+vsx-kernel
+vsx-kernel-headers
 linux-atm
 linux-firmware
 linux-firmware-marvell
@@ -119,7 +120,6 @@ usb_modeswitch
 usbmuxd
 usbutils
 vim
-virtualbox-guest-utils-nox
 vpnc
 wireless-regdb
 wireless_tools
