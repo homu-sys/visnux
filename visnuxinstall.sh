@@ -766,7 +766,7 @@ while true; do
                 
                 bootstrap_keyring archlinux-keyring /etc/pacman.conf archlinux
 
-                pacstrap -K /mnt base base-devel vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS sudo --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -K /mnt base base-devel vsx-kernel linux-firmware sof-firmware $BL_PKGS sudo --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
                 
                 if [ "$INIT_OK" == "true" ]; then
                     genfstab -U /mnt > /mnt/etc/fstab
@@ -937,7 +937,7 @@ EOF
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel openrc elogind-openrc vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS pipewire pipewire-pulse wireplumber artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel openrc elogind-openrc vsx-kernel linux-firmware sof-firmware $BL_PKGS pipewire pipewire-pulse wireplumber artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf
@@ -1177,7 +1177,7 @@ EOF
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel runit runit-rc elogind-runit vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel runit runit-rc elogind-runit vsx-kernel linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf
@@ -1425,7 +1425,7 @@ EOF
                 bootstrap_keyring artix-keyring "$ARTIX_CONF" artix
                 bootstrap_keyring archlinux-keyring "$ARTIX_CONF" archlinux /etc/pacman.conf
 
-                pacstrap -C "$ARTIX_CONF" /mnt base base-devel dinit elogind-dinit vsx-kernel vsx-kernel-headers linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
+                pacstrap -C "$ARTIX_CONF" /mnt base base-devel dinit elogind-dinit vsx-kernel linux-firmware sof-firmware $BL_PKGS artix-keyring archlinux-keyring artix-mirrorlist sudo git --overwrite="*" 2>&1 | tee -a "$LOGFILE" || INIT_OK=false
 
                 if [ "$INIT_OK" == "true" ]; then
                     cp "$ARTIX_CONF" /mnt/etc/pacman.conf

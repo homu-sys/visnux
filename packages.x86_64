@@ -53,7 +53,6 @@ lftp
 libfido2
 libusb-compat
 vsx-kernel
-vsx-kernel-headers
 linux-atm
 linux-firmware
 linux-firmware-marvell
